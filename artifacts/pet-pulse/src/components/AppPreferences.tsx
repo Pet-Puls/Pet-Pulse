@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+
+type OpenPanel = 'support' | 'install' | null;
 
 type Theme = 'light' | 'dark';
 
@@ -31,10 +33,30 @@ export function AppPreferences() {
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [installError, setInstallError] = useState(false);
   const [installed, setInstalled] = useState(() => window.matchMedia('(display-mode: standalone)').matches);
+  const [openPanel, setOpenPanel] = useState<OpenPanel>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (!openPanel) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) setOpenPanel(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenPanel(null);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openPanel]);
+
+  const toggle = (panel: Exclude<OpenPanel, null>) => setOpenPanel(openPanel === panel ? null : panel);
 
   useEffect(() => {
     const onPrompt = (event: Event) => {
@@ -63,14 +85,24 @@ export function AppPreferences() {
     }
   };
 
-  return <div className="app-preferences" aria-label="Preferencias de la aplicación">
-    <details><summary>Soporte</summary><p>Para consultas o solicitudes sobre tus datos y tu cuenta de PetPulse, escribe a <a href="mailto:stevennt4@gmail.com">stevennt4@gmail.com</a>. No envíes contraseñas ni códigos de acceso.</p></details>
+  return <div className="app-preferences" aria-label="Preferencias de la aplicación" ref={containerRef}>
+    <div className="app-preferences-item">
+      <button type="button" aria-expanded={openPanel === 'support'} onClick={() => toggle('support')}>Soporte</button>
+      {openPanel === 'support' && <div className="app-preferences-bubble" role="dialog" aria-label="Soporte">
+        Para consultas o solicitudes sobre tus datos y tu cuenta de PetPulse, escribe a <a href="mailto:stevennt4@gmail.com">stevennt4@gmail.com</a>. No envíes contraseñas ni códigos de acceso.
+      </div>}
+    </div>
     <button type="button" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
       Tema: {theme === 'light' ? 'claro' : 'oscuro'}
     </button>
     {!installed && (installPrompt
       ? <button type="button" onClick={() => void install()}>Instalar PetPulse</button>
-      : <details><summary>Cómo instalar</summary><p>En Android, abre el menú del navegador y elige «Instalar aplicación». En iPhone, usa Compartir y «Agregar a pantalla de inicio».</p></details>)}
+      : <div className="app-preferences-item">
+          <button type="button" aria-expanded={openPanel === 'install'} onClick={() => toggle('install')}>Cómo instalar</button>
+          {openPanel === 'install' && <div className="app-preferences-bubble" role="dialog" aria-label="Cómo instalar">
+            En Android, abre el menú del navegador y elige «Instalar aplicación». En iPhone, usa Compartir y «Agregar a pantalla de inicio».
+          </div>}
+        </div>)}
     {installError && <span role="alert">No se pudo abrir la instalación. Usa el menú de tu navegador.</span>}
   </div>;
 }

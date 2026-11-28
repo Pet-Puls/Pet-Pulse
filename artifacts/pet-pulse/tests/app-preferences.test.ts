@@ -25,12 +25,12 @@ describe('theme preference', () => {
     expect(initialTheme()).toBe('light');
   });
 
-  it('provides a support email for account and data requests', () => {
+  it('keeps support details in a closed popover until the button is clicked', () => {
     vi.stubGlobal('localStorage', { getItem: vi.fn().mockReturnValue(null) });
     vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) });
 
     const markup = renderToStaticMarkup(createElement(AppPreferences));
-    expect(markup).toContain('href="mailto:stevennt4@gmail.com"');
-    expect(markup).toContain('solicitudes sobre tus datos y tu cuenta de PetPulse');
+    expect(markup).toContain('aria-expanded="false"');
+    expect(markup).not.toContain('mailto:stevennt4@gmail.com');
   });
 });

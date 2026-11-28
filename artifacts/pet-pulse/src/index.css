@@ -399,8 +399,11 @@ h1,h2,h3,p { margin-top:0; } h1 { font-size:clamp(30px,4vw,43px);line-height:1.0
 .app-preferences { position:relative; z-index:45; min-height:38px; display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:flex-start; gap:12px; padding:5px 16px; background:#e9eee4; color:#214b42; font-size:12px; }
 .auth-screen { position:relative; grid-template-columns:min(440px,100%); justify-content:center; padding-top:80px; }
 .auth-screen > div { min-width:0; width:100%; }
-.app-preferences button,.app-preferences summary { border:0; border-radius:8px; padding:5px 9px; background:transparent; color:inherit; font:inherit; font-weight:700; cursor:pointer; }
-.app-preferences button:hover,.app-preferences summary:hover { background:#d6e5d7; }
+.app-preferences button { border:0; border-radius:8px; padding:5px 9px; background:transparent; color:inherit; font:inherit; font-weight:700; cursor:pointer; }
+.app-preferences button:hover { background:#d6e5d7; }
+.app-preferences-item { position:relative; }
+.app-preferences-bubble { position:absolute; top:calc(100% + 6px); right:0; z-index:60; width:min(340px,calc(100vw - 32px)); margin:0; padding:12px; border:1px solid #dfe3d8; border-radius:12px; background:#fffdf7; color:#214b42; line-height:1.5; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+.app-preferences-bubble a { color:inherit; font-weight:700; }
 .app-preferences details p { width:min(340px,calc(100vw - 160px)); margin:6px 0; padding:12px; border:1px solid #dfe3d8; border-radius:12px; background:#fffdf7; color:#214b42; line-height:1.5; }
 
 :root[data-theme="dark"] {
@@ -424,9 +427,8 @@ h1,h2,h3,p { margin-top:0; } h1 { font-size:clamp(30px,4vw,43px);line-height:1.0
   --ring: 155 35% 64%;
 }
 :root[data-theme="dark"] .app-preferences { background:#142d28; color:#e7f2e9; }
-:root[data-theme="dark"] .app-preferences button:hover,
-:root[data-theme="dark"] .app-preferences summary:hover { background:#315248; }
-:root[data-theme="dark"] .app-preferences details p { background:#203b34; border-color:#476258; color:#edf5ee; }
+:root[data-theme="dark"] .app-preferences button:hover { background:#315248; }
+:root[data-theme="dark"] .app-preferences-bubble { background:#203b34; border-color:#476258; color:#edf5ee; }
 :root[data-theme="dark"] :is(.public-shell,.account-layout,.onboarding-wrap,.auth-screen,.public-pet-page) { background:#142d28; color:#edf5ee; }
 :root[data-theme="dark"] :is(.account-topbar,.topbar,.account-mobile-nav) { background:#1b3831; border-color:#405e51; color:#edf5ee; }
 :root[data-theme="dark"] :is(.account-panel,.directory-card,.onboarding-card,.public-pet-card,.panel,.modal) { background:#203b34; border-color:#405e51; color:#edf5ee; }
