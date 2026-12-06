@@ -22,11 +22,13 @@ export function PetEditor({
   onClose,
   onSaved,
   saving,
+  failure,
 }: {
   pet?: PetProfile;
   onClose: () => void;
   onSaved: (input: PetInput, photo: File | undefined, status?: PetUpdate['status']) => void;
   saving: boolean;
+  failure?: string;
 }) {
   const [name, setName] = useState(pet?.name || '');
   const [species, setSpecies] = useState(pet?.species || '');
@@ -98,6 +100,7 @@ export function PetEditor({
       <p className="subtle pet-photo-help">JPEG, PNG o WebP · máximo 5 MB. Se guarda de forma privada.</p>
       {photoError && <p className="error-box" role="alert">{photoError}</p>}
       {formError && <p className="error-box full" role="alert">{formError}</p>}
+      {failure && <p className="error-box full" role="alert">{failure}</p>}
       <div className="account-field"><label htmlFor="pet-name">Nombre</label><input id="pet-name" value={name} required maxLength={100} disabled={saving} onChange={e => setName(e.target.value)} autoFocus/></div>
       <div className="account-field"><label htmlFor="pet-species">Especie</label><select id="pet-species" value={species} required disabled={saving} onChange={e => setSpecies(e.target.value)}><option value="">Selecciona una especie</option>{pet && !isPetSpecies(pet.species) && <option value={pet.species}>{pet.species} (valor anterior)</option>}{petSpeciesOptions.map(option => <option key={option} value={option}>{option === 'Perro' ? 'Canino (perro)' : option === 'Gato' ? 'Felino (gato)' : option}</option>)}</select></div>
       <div className="account-field"><label htmlFor="pet-breed">Raza (opcional)</label><input id="pet-breed" value={breed} maxLength={120} disabled={saving} onChange={e => setBreed(e.target.value)}/></div>
@@ -286,20 +289,20 @@ export default function PetsPage() {
   }
 
   const loadingPets = pets.isLoading || isSaving || deletePet.isPending;
-  return <main className="account-content"><PageHeading kicker="Su identidad, siempre a mano" title="Mis mascotas" subtitle="Perfiles privados y persistentes para guardar lo esencial de su cuidado." action={<button className="account-button" onClick={() => setEditing('new')}><Plus size={15}/> Añadir mascota</button>}/>
-    {failure && <div style={{ marginBottom: 14 }}><ErrorPanel message={failure} retry={() => setFailure('')}/></div>}
+  return <main className="account-content"><PageHeading kicker="Su identidad, siempre a mano" title="Mis mascotas" subtitle="Perfiles privados y persistentes para guardar lo esencial de su cuidado." action={<button className="account-button" onClick={() => { setFailure(''); setEditing('new'); }}><Plus size={15}/> Añadir mascota</button>}/>
+    {failure && !editing && <div style={{ marginBottom: 14 }}><ErrorPanel message={failure} retry={() => setFailure('')}/></div>}
     {loadingPets && <LoadingPanel label={isSaving ? 'Guardando perfil y fotografía…' : deletePet.isPending ? 'Eliminando perfil…' : 'Cargando perfiles…'}/>}
     {pets.isError && <ErrorPanel message={errorMessage(pets.error)} retry={() => void pets.refetch()}/>}
     {pets.data?.length ? <div className="account-grid two">{pets.data.map(pet => <article key={pet.id} className="account-panel pet-profile-card">
       <PetSummary pet={pet}/>
       <div className="pet-profile-actions">
-        <button className="account-button outline tiny" onClick={() => setEditing(pet)}><UserRound size={13}/> Editar</button>
+        <button className="account-button outline tiny" onClick={() => { setFailure(''); setEditing(pet); }}><UserRound size={13}/> Editar</button>
         <button className="account-button outline tiny" onClick={() => setQrPet(pet)}><QrCode size={13}/>{pet.qrEnabled ? 'Ver QR' : 'Crear QR'}</button>
         <button className="account-button danger tiny" onClick={() => { if (window.confirm(`¿Eliminar el perfil de ${pet.name}? Esta acción no se puede deshacer.`)) deletePet.mutate({ petId: pet.id }, { onError: error => setFailure(errorMessage(error)) }); }} aria-label={`Eliminar a ${pet.name}`}><Trash2 size={13}/> Eliminar</button>
       </div>
     </article>)}</div> : null}
-    {!pets.isLoading && !pets.isError && !pets.data?.length && <section className="account-panel empty-box"><PawPrint size={30}/><h3>Un perfil para cada historia</h3><p>Aún no has añadido mascotas. Empieza con la información que te gustaría tener siempre a mano.</p><button className="account-button" onClick={() => setEditing('new')}><Plus size={14}/> Crear primer perfil</button></section>}
-    {editing && <PetEditor key={editing === 'new' ? 'new' : editing.id} pet={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSaved={(input, photo, status) => void save(input, photo, status)} saving={isSaving}/>}
+    {!pets.isLoading && !pets.isError && !pets.data?.length && <section className="account-panel empty-box"><PawPrint size={30}/><h3>Un perfil para cada historia</h3><p>Aún no has añadido mascotas. Empieza con la información que te gustaría tener siempre a mano.</p><button className="account-button" onClick={() => { setFailure(''); setEditing('new'); }}><Plus size={14}/> Crear primer perfil</button></section>}
+    {editing && <PetEditor key={editing === 'new' ? 'new' : editing.id} pet={editing === 'new' ? undefined : editing} onClose={() => { setEditing(null); setFailure(''); }} onSaved={(input, photo, status) => void save(input, photo, status)} saving={isSaving} failure={failure}/>}
     {qrPet && <PetQrDialog pet={qrPet} onClose={closeQr}/>}
   </main>;
 }

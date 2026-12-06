@@ -47,6 +47,11 @@ describe('pet fields', () => {
     expect(numeric).toMatch(/value="meses" selected/);
   });
 
+  it('shows save errors inside the pet editor dialog', () => {
+    const markup = renderToStaticMarkup(<PetEditor onClose={() => {}} onSaved={() => {}} saving={false} failure="Ya tienes una mascota registrada con ese nombre y especie."/>);
+    expect(markup).toMatch(/role="dialog"[\s\S]*role="alert"[^>]*>Ya tienes una mascota registrada/);
+  });
+
   it('formats and parses whole-number ages without accepting invalid values', () => {
     expect(formatPetAge('1', 'años')).toBe('1 año');
     expect(formatPetAge('0', 'meses')).toBe('0 meses');

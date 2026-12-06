@@ -15,7 +15,7 @@ import {
 } from "@workspace/db";
 import { requireAuth, requireRole } from "../middlewares/auth";
 import { isAllowedProviderLink } from "../lib/providerLinks";
-import { normalizeDuplicateName } from "../lib/duplicateNames";
+import { normalizeDuplicateName } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
@@ -195,16 +195,14 @@ router.put(
       return;
     }
 
-    const namePattern = `%${parsed.data.name.trim().replace(/\s+/g, " ").replace(/[\\%_]/g, "\\$&")}%`;
-    const sameNameProfiles = await db
+    const profiles = await db
       .select({
         userId: providerProfilesTable.userId,
         name: providerProfilesTable.name,
         neighborhood: providerProfilesTable.neighborhood,
       })
-      .from(providerProfilesTable)
-      .where(ilike(providerProfilesTable.name, namePattern));
-    const duplicateBusiness = sameNameProfiles.some(
+      .from(providerProfilesTable);
+    const duplicateBusiness = profiles.some(
       (existing) =>
         existing.userId !== profile.id &&
         normalizeDuplicateName(existing.name) === normalizeDuplicateName(parsed.data.name) &&

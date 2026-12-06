@@ -124,6 +124,7 @@ vi.mock("../src/lib/petPhotoStorage", () => ({
 }));
 
 import express from "express";
+import { normalizeDuplicateName } from "@workspace/api-zod";
 import { createOrSyncProfile, loadClerkIdentity, requireAuth, requireRole } from "../src/middlewares/auth";
 import meRouter from "../src/routes/me";
 import petsRouter from "../src/routes/pets";
@@ -195,6 +196,12 @@ function addProfile(
 }
 
 describe("API authorization middleware", () => {
+  it("normalizes accent variants without merging ñ and n", () => {
+    expect(normalizeDuplicateName("  CLÍNICA   BÉLEN ")).toBe(normalizeDuplicateName("clinica belen"));
+    expect(normalizeDuplicateName("nin\u0303o")).toBe(normalizeDuplicateName("NIÑO"));
+    expect(normalizeDuplicateName("niño")).not.toBe(normalizeDuplicateName("nino"));
+  });
+
   it("rejects an onboarding name made only of whitespace", async () => {
     const response = await fetch(`${baseUrl}/api/me/onboarding`, {
       method: "PUT",
@@ -246,6 +253,36 @@ describe("API authorization middleware", () => {
     expect(response.status, await response.clone().text()).toBe(201);
     expect(await response.json()).toMatchObject({ name: "Ñandú", species: "Ave" });
     expect(mocks.pets[0]).toMatchObject({ name: "Ñandú", species: "Ave" });
+  });
+
+  it("blocks accent and spacing variants for the same owner but keeps ñ distinct", async () => {
+    const owner = addProfile("owner-user", "owner");
+    mocks.pets.push({ id: "original", ownerId: owner.id, name: "Pequeña  Lú", species: "Gato" });
+    const create = (name: string, species = "Gato") => fetch(`${baseUrl}/api/pets`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-test-clerk-user": "owner-user" },
+      body: JSON.stringify({ name, species }),
+    });
+
+    expect((await create(" pequena lu ")).status).toBe(201);
+    expect((await create(" PEQUEÑA lu ")).status).toBe(409);
+    expect((await create("pequeña lu", "Perro")).status).toBe(201);
+  });
+
+  it("blocks editing a pet to an accent-insensitive duplicate", async () => {
+    const owner = addProfile("owner-user", "owner");
+    const id = "550e8400-e29b-41d4-a716-446655440000";
+    mocks.pets.push(
+      { id, ownerId: owner.id, name: "Sol", species: "Gato" },
+      { id: "another", ownerId: owner.id, name: "Lú", species: "Gato" },
+    );
+    const response = await fetch(`${baseUrl}/api/pets/${id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", "x-test-clerk-user": "owner-user" },
+      body: JSON.stringify({ name: "Lu" }),
+    });
+    expect(response.status).toBe(409);
+    expect(mocks.pets[0].name).toBe("Sol");
   });
 
   it.each([

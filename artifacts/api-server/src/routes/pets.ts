@@ -17,7 +17,7 @@ import {
 } from "@workspace/api-zod";
 import { db, lostPetReportsTable, petsTable } from "@workspace/db";
 import { expireLostPetReports } from "../lib/lostPetReports";
-import { normalizeDuplicateName } from "../lib/duplicateNames";
+import { normalizeDuplicateName } from "@workspace/api-zod";
 import { requireAuth, requireRole } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import {

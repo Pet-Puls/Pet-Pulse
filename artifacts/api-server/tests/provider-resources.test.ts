@@ -313,7 +313,7 @@ describe("provider resource routes", () => {
       {
         id: "550e8400-e29b-41d4-a716-446655440031",
         providerProfileId: "550e8400-e29b-41d4-a716-446655440011",
-        name: "Consulta",
+        name: "Vacunación",
         description: null,
         durationMinutes: 30,
         priceCop: null,
@@ -337,7 +337,7 @@ describe("provider resource routes", () => {
     const duplicate = await fetch(`${baseUrl}/api/provider-profile/services`, {
       method: "POST",
       headers: providerHeaders("provider-one"),
-      body: JSON.stringify({ name: " consulta ", durationMinutes: 45 }),
+      body: JSON.stringify({ name: " vacunacion ", durationMinutes: 45 }),
     });
     expect(duplicate.status, await duplicate.clone().text()).toBe(409);
 
@@ -346,11 +346,11 @@ describe("provider resource routes", () => {
       {
         method: "PATCH",
         headers: providerHeaders("provider-one"),
-        body: JSON.stringify({ isActive: true, name: "CONSULTA" }),
+        body: JSON.stringify({ isActive: true, name: "VACUNACION" }),
       },
     );
     expect(renameToDuplicate.status).toBe(409);
-    expect(mocks.services.filter((service) => service.name === "Consulta")).toHaveLength(1);
+    expect(mocks.services.filter((service) => service.name === "Vacunación")).toHaveLength(1);
 
     const archivedNameReused = await fetch(`${baseUrl}/api/provider-profile/services`, {
       method: "POST",

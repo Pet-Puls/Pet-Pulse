@@ -285,8 +285,8 @@ describe("provider profile routes", () => {
     mocks.providers.push({
       id: "550e8400-e29b-41d4-a716-446655440010",
       userId: "550e8400-e29b-41d4-a716-446655440009",
-      name: "Clínica Luna",
-      neighborhood: "Laureles",
+      name: "Clínica   Luna",
+      neighborhood: "Belén",
       approvalStatus: "approved",
     });
 
@@ -297,9 +297,9 @@ describe("provider profile routes", () => {
         "x-test-clerk-user": "provider-user",
       },
       body: JSON.stringify({
-        name: "  clínica   LUNA ",
+        name: "  clinica LUNA ",
         category: "veterinary",
-        neighborhood: "laureles",
+        neighborhood: "belen",
       }),
     });
 

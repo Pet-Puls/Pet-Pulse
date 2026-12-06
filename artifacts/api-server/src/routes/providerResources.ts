@@ -21,7 +21,7 @@ import {
   type InsertProviderServiceRecord,
 } from "@workspace/db";
 import { requireAuth, requireRole } from "../middlewares/auth";
-import { normalizeDuplicateName } from "../lib/duplicateNames";
+import { normalizeDuplicateName } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
