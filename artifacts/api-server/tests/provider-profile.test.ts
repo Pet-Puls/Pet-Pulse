@@ -280,7 +280,60 @@ describe("provider profile routes", () => {
     });
   });
 
-  it("rejects a social URL that belongs to a different network", async () => {
+  it("rejects a business name and neighborhood already used by another account", async () => {
+    addProviderIdentity();
+    mocks.providers.push({
+      id: "550e8400-e29b-41d4-a716-446655440010",
+      userId: "550e8400-e29b-41d4-a716-446655440009",
+      name: "Clínica Luna",
+      neighborhood: "Laureles",
+      approvalStatus: "approved",
+    });
+
+    const response = await fetch(`${baseUrl}/api/provider-profile`, {
+      method: "PUT",
+      headers: {
+        "content-type": "application/json",
+        "x-test-clerk-user": "provider-user",
+      },
+      body: JSON.stringify({
+        name: "  clínica   LUNA ",
+        category: "veterinary",
+        neighborhood: "laureles",
+      }),
+    });
+
+    expect(response.status).toBe(409);
+    expect(mocks.insertValues).not.toHaveBeenCalled();
+  });
+
+  it("allows the same business name in a different neighborhood", async () => {
+    addProviderIdentity();
+    mocks.providers.push({
+      id: "550e8400-e29b-41d4-a716-446655440010",
+      userId: "550e8400-e29b-41d4-a716-446655440009",
+      name: "Clínica Luna",
+      neighborhood: "Laureles",
+      approvalStatus: "approved",
+    });
+
+    const response = await fetch(`${baseUrl}/api/provider-profile`, {
+      method: "PUT",
+      headers: {
+        "content-type": "application/json",
+        "x-test-clerk-user": "provider-user",
+      },
+      body: JSON.stringify({
+        name: "Clínica Luna",
+        category: "veterinary",
+        neighborhood: "Envigado",
+      }),
+    });
+
+    expect(response.status, await response.clone().text()).toBe(200);
+  });
+
+  it("rejects links that belong to a different network", async () => {
     addProviderIdentity();
 
     const response = await fetch(`${baseUrl}/api/provider-profile`, {

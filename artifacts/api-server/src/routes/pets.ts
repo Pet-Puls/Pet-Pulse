@@ -17,6 +17,7 @@ import {
 } from "@workspace/api-zod";
 import { db, lostPetReportsTable, petsTable } from "@workspace/db";
 import { expireLostPetReports } from "../lib/lostPetReports";
+import { normalizeDuplicateName } from "../lib/duplicateNames";
 import { requireAuth, requireRole } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import {
@@ -121,6 +122,20 @@ router.post("/pets", requireRole("owner"), async (req, res): Promise<void> => {
     return;
   }
 
+  const ownPets = await db
+    .select({ name: petsTable.name, species: petsTable.species })
+    .from(petsTable)
+    .where(eq(petsTable.ownerId, profile.id));
+  const duplicatePet = ownPets.some(
+    (existing) =>
+      normalizeDuplicateName(existing.name) === normalizeDuplicateName(parsed.data.name) &&
+      normalizeDuplicateName(existing.species) === normalizeDuplicateName(parsed.data.species),
+  );
+  if (duplicatePet) {
+    res.status(409).json({ error: "Ya tienes una mascota registrada con ese nombre y especie." });
+    return;
+  }
+
   const [pet] = await db
     .insert(petsTable)
     .values({
@@ -191,6 +206,30 @@ router.patch(
       }
       if (invalidAge && !unchangedLegacyAge) {
         res.status(400).json({ error: "La edad debe ser un número entero de años o meses." });
+        return;
+      }
+    }
+
+    if (parsed.data.name !== undefined || parsed.data.species !== undefined) {
+      const ownPets = await db
+        .select({ id: petsTable.id, name: petsTable.name, species: petsTable.species })
+        .from(petsTable)
+        .where(eq(petsTable.ownerId, profile.id));
+      const currentPet = ownPets.find((pet) => pet.id === params.data.petId);
+      if (!currentPet) {
+        res.status(404).json({ error: "No se encontró esa mascota en tu cuenta." });
+        return;
+      }
+      const targetName = normalizeDuplicateName(parsed.data.name ?? currentPet.name);
+      const targetSpecies = normalizeDuplicateName(parsed.data.species ?? currentPet.species);
+      const duplicatePet = ownPets.some(
+        (pet) =>
+          pet.id !== currentPet.id &&
+          normalizeDuplicateName(pet.name) === targetName &&
+          normalizeDuplicateName(pet.species) === targetSpecies,
+      );
+      if (duplicatePet) {
+        res.status(409).json({ error: "Ya tienes una mascota registrada con ese nombre y especie." });
         return;
       }
     }

@@ -15,6 +15,7 @@ import {
 } from "@workspace/db";
 import { requireAuth, requireRole } from "../middlewares/auth";
 import { isAllowedProviderLink } from "../lib/providerLinks";
+import { normalizeDuplicateName } from "../lib/duplicateNames";
 
 const router: IRouter = Router();
 
@@ -191,6 +192,28 @@ router.put(
     const profile = req.petPulseProfile;
     if (!profile) {
       res.status(403).json({ error: "Completa la configuración de tu cuenta." });
+      return;
+    }
+
+    const namePattern = `%${parsed.data.name.trim().replace(/\s+/g, " ").replace(/[\\%_]/g, "\\$&")}%`;
+    const sameNameProfiles = await db
+      .select({
+        userId: providerProfilesTable.userId,
+        name: providerProfilesTable.name,
+        neighborhood: providerProfilesTable.neighborhood,
+      })
+      .from(providerProfilesTable)
+      .where(ilike(providerProfilesTable.name, namePattern));
+    const duplicateBusiness = sameNameProfiles.some(
+      (existing) =>
+        existing.userId !== profile.id &&
+        normalizeDuplicateName(existing.name) === normalizeDuplicateName(parsed.data.name) &&
+        normalizeDuplicateName(existing.neighborhood) === normalizeDuplicateName(parsed.data.neighborhood),
+    );
+    if (duplicateBusiness) {
+      res.status(409).json({
+        error: "Ya existe otro perfil comercial con ese nombre y barrio. Verifica los datos o contacta al equipo de PetPulse.",
+      });
       return;
     }
 

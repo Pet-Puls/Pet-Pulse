@@ -89,10 +89,10 @@ vi.mock("@workspace/db", () => ({
             }
             return [];
           };
-          return {
+          return Object.assign(Promise.resolve(matchingRows()), {
             limit: async () => matchingRows().slice(0, 1),
             orderBy: async () => matchingRows(),
-          };
+          });
         },
       }),
     }),

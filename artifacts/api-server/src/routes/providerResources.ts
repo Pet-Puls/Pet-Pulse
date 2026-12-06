@@ -21,6 +21,7 @@ import {
   type InsertProviderServiceRecord,
 } from "@workspace/db";
 import { requireAuth, requireRole } from "../middlewares/auth";
+import { normalizeDuplicateName } from "../lib/duplicateNames";
 
 const router: IRouter = Router();
 
@@ -143,16 +144,37 @@ router.post(
       return;
     }
 
-    const [service] = await db
-      .insert(providerServicesTable)
-      .values({
-        providerProfileId,
-        name,
-        description: parsed.data.description?.trim() || null,
-        durationMinutes: parsed.data.durationMinutes,
-        priceCop: parsed.data.priceCop ?? null,
-      })
-      .returning();
+    const [service] = await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${providerProfileId})::bigint)`,
+      );
+      const activeServices = await tx
+        .select({ name: providerServicesTable.name })
+        .from(providerServicesTable)
+        .where(
+          and(
+            eq(providerServicesTable.providerProfileId, providerProfileId),
+            eq(providerServicesTable.isActive, true),
+          ),
+        );
+      if (activeServices.some((item) => normalizeDuplicateName(item.name) === normalizeDuplicateName(name))) {
+        return [];
+      }
+      return tx
+        .insert(providerServicesTable)
+        .values({
+          providerProfileId,
+          name,
+          description: parsed.data.description?.trim() || null,
+          durationMinutes: parsed.data.durationMinutes,
+          priceCop: parsed.data.priceCop ?? null,
+        })
+        .returning();
+    });
+    if (!service) {
+      res.status(409).json({ error: "Ya tienes un servicio activo con ese nombre." });
+      return;
+    }
     res.status(201).json(CreateProviderServiceResponse.parse(service));
   },
 );
@@ -211,11 +233,30 @@ router.patch(
       values.isActive = parsedBody.data.isActive;
     }
 
-    const [service] = await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => {
       await tx.execute(
         sql`SELECT pg_advisory_xact_lock(hashtext(${providerProfileId})::bigint)`,
       );
-      return tx
+      const providerServices = await tx
+        .select()
+        .from(providerServicesTable)
+        .where(eq(providerServicesTable.providerProfileId, providerProfileId));
+      const current = providerServices.find((item) => item.id === parsedParams.data.serviceId);
+      if (!current) return { duplicate: false, rows: [] };
+      const targetName = normalizeDuplicateName(values.name ?? current.name);
+      const targetActive = values.isActive ?? current.isActive;
+      if (
+        targetActive &&
+        providerServices.some(
+          (item) =>
+            item.id !== current.id &&
+            item.isActive &&
+            normalizeDuplicateName(item.name) === targetName,
+        )
+      ) {
+        return { duplicate: true, rows: [] };
+      }
+      const rows = await tx
         .update(providerServicesTable)
         .set(values)
         .where(
@@ -225,7 +266,13 @@ router.patch(
           ),
         )
         .returning();
+      return { duplicate: false, rows };
     });
+    if (result.duplicate) {
+      res.status(409).json({ error: "Ya tienes un servicio activo con ese nombre." });
+      return;
+    }
+    const [service] = result.rows;
     if (!service) {
       res.status(404).json({ error: "No se encontró ese servicio en tu perfil." });
       return;

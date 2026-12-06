@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => {
     tableName: "petpulse_provider_services",
     id: { name: "id" },
     providerProfileId: { name: "providerProfileId" },
+    isActive: { name: "isActive" },
     createdAt: { name: "createdAt" },
   };
   const providerAvailabilityTable = {
@@ -305,6 +306,58 @@ describe("provider resource routes", () => {
     });
     expect(listResponse.status).toBe(200);
     expect(await listResponse.json()).toHaveLength(1);
+  });
+
+  it("blocks repeating an active service name but allows an archived one", async () => {
+    mocks.services.push(
+      {
+        id: "550e8400-e29b-41d4-a716-446655440031",
+        providerProfileId: "550e8400-e29b-41d4-a716-446655440011",
+        name: "Consulta",
+        description: null,
+        durationMinutes: 30,
+        priceCop: null,
+        isActive: true,
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      },
+      {
+        id: "550e8400-e29b-41d4-a716-446655440032",
+        providerProfileId: "550e8400-e29b-41d4-a716-446655440011",
+        name: "Baño",
+        description: null,
+        durationMinutes: 60,
+        priceCop: null,
+        isActive: false,
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      },
+    );
+
+    const duplicate = await fetch(`${baseUrl}/api/provider-profile/services`, {
+      method: "POST",
+      headers: providerHeaders("provider-one"),
+      body: JSON.stringify({ name: " consulta ", durationMinutes: 45 }),
+    });
+    expect(duplicate.status, await duplicate.clone().text()).toBe(409);
+
+    const renameToDuplicate = await fetch(
+      `${baseUrl}/api/provider-profile/services/550e8400-e29b-41d4-a716-446655440032`,
+      {
+        method: "PATCH",
+        headers: providerHeaders("provider-one"),
+        body: JSON.stringify({ isActive: true, name: "CONSULTA" }),
+      },
+    );
+    expect(renameToDuplicate.status).toBe(409);
+    expect(mocks.services.filter((service) => service.name === "Consulta")).toHaveLength(1);
+
+    const archivedNameReused = await fetch(`${baseUrl}/api/provider-profile/services`, {
+      method: "POST",
+      headers: providerHeaders("provider-one"),
+      body: JSON.stringify({ name: "Baño", durationMinutes: 60 }),
+    });
+    expect(archivedNameReused.status, await archivedNameReused.clone().text()).toBe(201);
   });
 
   it("rejects tutor access and refuses to update another provider's service", async () => {
